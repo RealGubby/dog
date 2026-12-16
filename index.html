@@ -90,35 +90,46 @@
     async function fetchGlobalMax() {
       try {
         const res = await fetch(DB_ENDPOINT);
+        if (!res.ok) {
+          maxScoreDisplay.textContent = `Error ${res.status} (Check Rules)`;
+          return;
+        }
         const data = await res.json();
         const remoteMax = typeof data === "number" ? data : 0;
         if (remoteMax >= globalMax) {
           globalMax = remoteMax;
-          maxScoreDisplay.textContent = globalMax;
         }
-      } catch (err) {
         maxScoreDisplay.textContent = globalMax;
+      } catch (err) {
+        maxScoreDisplay.textContent = "Connection Error";
       }
     }
 
     async function saveGlobalMax(newMax) {
       try {
         const res = await fetch(DB_ENDPOINT);
+        if (!res.ok) {
+          maxScoreDisplay.textContent = `Save Error ${res.status}`;
+          return;
+        }
         const data = await res.json();
         const remoteMax = typeof data === "number" ? data : 0;
 
         if (newMax > remoteMax) {
-          await fetch(DB_ENDPOINT, {
+          const putRes = await fetch(DB_ENDPOINT, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(newMax)
           });
+          if (!putRes.ok) {
+            maxScoreDisplay.textContent = `Write Denied (${putRes.status})`;
+          }
         } else {
           globalMax = remoteMax;
           maxScoreDisplay.textContent = globalMax;
         }
       } catch (err) {
-        console.error("Failed to sync score:", err);
+        maxScoreDisplay.textContent = "Network Error";
       }
     }
 
@@ -151,8 +162,8 @@
 
     window.addEventListener("pointerup", releaseUp);
     window.addEventListener("pointercancel", releaseUp);
-  </scr
-    ipt>
+  </scri
+    pt>
 
 </body>
 </html>
