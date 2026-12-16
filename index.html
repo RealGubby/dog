@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Dog</title>
   <style>
     * {
@@ -13,7 +13,8 @@
       -webkit-user-select: none;
     }
 
-    body {
+    html, body {
+      touch-action: manipulation;
       background-color: #0a0a0a;
       color: #ffffff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -39,6 +40,7 @@
       width: auto;
       height: auto;
       cursor: pointer;
+      touch-action: manipulation;
       transform-origin: bottom center;
       transition: transform 0.08s cubic-bezier(0.2, 0.8, 0.2, 1);
       -webkit-tap-highlight-color: transparent;
@@ -145,15 +147,17 @@
       target.classList.remove("pressed");
     }
 
-    target.addEventListener("pointerdown", () => {
+    function handleTap(e) {
+      e.preventDefault();
       pressDown();
       pendingClicks += 1;
       updateDisplay();
 
       clearTimeout(syncTimeout);
       syncTimeout = setTimeout(syncClicks, 300);
-    });
+    }
 
+    target.addEventListener("pointerdown", handleTap);
     window.addEventListener("pointerup", releaseUp);
     window.addEventListener("pointercancel", releaseUp);
   </sc
