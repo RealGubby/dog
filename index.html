@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clicker</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background-color: #0a0a0a;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #score-container {
+      position: absolute;
+      top: 40px;
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    #click-target {
+      max-width: 280px;
+      max-height: 280px;
+      width: auto;
+      height: auto;
+      cursor: pointer;
+      transform-origin: bottom center;
+      transition: transform 0.08s cubic-bezier(0.2, 0.8, 0.2, 1);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #click-target.pressed {
+      transform: scaleY(0.82) scaleX(1.04);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="score-container">Score: <span id="score">0</span></div>
+
+  <img
+    id="click-target"
+    src="image.jpg"
+    alt="Click Target"
+    draggable="false"
+  />
+
+  <script>
+    const target = document.getElementById("click-target");
+    const scoreDisplay = document.getElementById("score");
+    let score = 0;
+
+    function pressDown() {
+      target.classList.add("pressed");
+    }
+
+    function releaseUp() {
+      target.classList.remove("pressed");
+    }
+
+    target.addEventListener("pointerdown", () => {
+      pressDown();
+      score += 1;
+      scoreDisplay.textContent = score;
+    });
+
+    window.addEventListener("pointerup", releaseUp);
+    window.addEventListener("pointercancel", releaseUp);
+  </script>
+
+</body>
+</html>
