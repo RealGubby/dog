@@ -44,8 +44,15 @@
 
     #status {
       margin-top: 6px;
+      min-height: 20px;
       font-size: 0.85rem;
       color: #777777;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    #status.visible {
+      opacity: 1;
     }
 
     #click-btn {
@@ -78,7 +85,7 @@
 
   <div id="score-container">
     <div id="score-row">Score: <span id="score">0</span></div>
-    <div id="status">Ready</div>
+    <div id="status"></div>
   </div>
 
   <button id="click-btn" type="button" aria-label="Dog">
@@ -97,7 +104,18 @@
     let pendingClicks = 0;
     let isSyncing = false;
     let syncTimeout = null;
+    let statusTimeout = null;
     let lastPressTime = 0;
+
+    function showStatus(text) {
+      statusDisplay.textContent = text;
+      statusDisplay.classList.add("visible");
+
+      clearTimeout(statusTimeout);
+      statusTimeout = setTimeout(() => {
+        statusDisplay.classList.remove("visible");
+      }, 1000);
+    }
 
     function updateDisplay() {
       scoreDisplay.textContent = serverScore + pendingClicks;
@@ -108,15 +126,19 @@
       try {
         const res = await fetch(DB_ENDPOINT, { cache: "no-store" });
         if (!res.ok) {
-          statusDisplay.textContent = `Read Error: ${res.status}`;
+          showStatus(`Read Error: ${res.status}`);
           return;
         }
         const data = await res.json();
-        serverScore = typeof data === "number" ? data : 0;
+        const newScore = typeof data === "number" ? data : 0;
+        const firstLoad = serverScore === 0 && newScore > 0;
+        serverScore = newScore;
         updateDisplay();
-        statusDisplay.textContent = "Synced";
+        if (firstLoad) {
+          showStatus("Synced");
+        }
       } catch (err) {
-        statusDisplay.textContent = "Offline";
+        showStatus("Offline");
       }
     }
 
@@ -128,7 +150,7 @@
       try {
         const res = await fetch(DB_ENDPOINT, { cache: "no-store" });
         if (!res.ok) {
-          statusDisplay.textContent = `Read Error: ${res.status}`;
+          showStatus(`Read Error: ${res.status}`);
           return;
         }
         const data = await res.json();
@@ -145,12 +167,12 @@
           pendingClicks -= clicksToSend;
           serverScore = newTotal;
           updateDisplay();
-          statusDisplay.textContent = "Saved";
+          showStatus("Saved");
         } else {
-          statusDisplay.textContent = `Write Error: ${putRes.status} (Check Rules)`;
+          showStatus(`Write Error: ${putRes.status}`);
         }
       } catch (err) {
-        statusDisplay.textContent = "Network Error";
+        showStatus("Network Error");
       } finally {
         isSyncing = false;
         if (pendingClicks > 0) {
