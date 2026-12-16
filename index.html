@@ -65,7 +65,7 @@
 
   <div id="score-container">
     <div id="current-score">Score: <span id="score">0</span></div>
-    <div id="best-score">Global Max: <span id="max-score">Loading...</span></div>
+    <div id="best-score">Global Max: <span id="max-score">0</span></div>
   </div>
 
   <img
@@ -87,11 +87,25 @@
     let globalMax = 0;
     let saveTimeout = null;
 
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, {
+          ...options,
+          cache: "no-store",
+          signal: controller.signal
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     async function fetchGlobalMax() {
       try {
-        const res = await fetch(DB_ENDPOINT);
+        const res = await fetchWithTimeout(DB_ENDPOINT);
         if (!res.ok) {
-          maxScoreDisplay.textContent = `Error ${res.status} (Check Rules)`;
+          maxScoreDisplay.textContent = `${globalMax} (Err ${res.status})`;
           return;
         }
         const data = await res.json();
@@ -101,35 +115,32 @@
         }
         maxScoreDisplay.textContent = globalMax;
       } catch (err) {
-        maxScoreDisplay.textContent = "Connection Error";
+        maxScoreDisplay.textContent = `${globalMax} (Offline)`;
       }
     }
 
     async function saveGlobalMax(newMax) {
       try {
-        const res = await fetch(DB_ENDPOINT);
-        if (!res.ok) {
-          maxScoreDisplay.textContent = `Save Error ${res.status}`;
-          return;
-        }
+        const res = await fetchWithTimeout(DB_ENDPOINT);
+        if (!res.ok) return;
         const data = await res.json();
         const remoteMax = typeof data === "number" ? data : 0;
 
         if (newMax > remoteMax) {
-          const putRes = await fetch(DB_ENDPOINT, {
+          const putRes = await fetchWithTimeout(DB_ENDPOINT, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(newMax)
           });
           if (!putRes.ok) {
-            maxScoreDisplay.textContent = `Write Denied (${putRes.status})`;
+            maxScoreDisplay.textContent = `${globalMax} (Write Err ${putRes.status})`;
           }
         } else {
           globalMax = remoteMax;
           maxScoreDisplay.textContent = globalMax;
         }
       } catch (err) {
-        maxScoreDisplay.textContent = "Network Error";
+        console.error(err);
       }
     }
 
@@ -162,8 +173,7 @@
 
     window.addEventListener("pointerup", releaseUp);
     window.addEventListener("pointercancel", releaseUp);
-  </scri
-    pt>
+  </script>
 
 </body>
 </html>
