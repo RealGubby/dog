@@ -29,78 +29,91 @@
     #score-container {
       position: absolute;
       top: 40px;
+      text-align: center;
+    }
+
+    #score-row {
       font-size: 2.2rem;
       font-weight: 700;
       letter-spacing: 1px;
     }
 
+    #status {
+      margin-top: 6px;
+      font-size: 0.85rem;
+      color: #777777;
+    }
+
+    #click-btn {
+      background: transparent;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
     #click-target {
+      display: block;
       max-width: 280px;
       max-height: 280px;
       width: auto;
       height: auto;
-      cursor: pointer;
-      touch-action: manipulation;
+      pointer-events: none;
       transform-origin: bottom center;
       transition: transform 0.08s cubic-bezier(0.2, 0.8, 0.2, 1);
-      -webkit-tap-highlight-color: transparent;
     }
 
-    #click-target.pressed {
+    #click-btn.pressed #click-target {
       transform: scaleY(0.82) scaleX(1.04);
     }
   </style>
 </head>
 <body>
 
-  <div id="score-container">Score: <span id="score">0</span></div>
+  <div id="score-container">
+    <div id="score-row">Score: <span id="score">0</span></div>
+    <div id="status">Ready</div>
+  </div>
 
-  <img
-    id="click-target"
-    src="image.jpg"
-    alt="Dog"
-    draggable="false"
-  />
+  <button id="click-btn" type="button" aria-label="Dog">
+    <img id="click-target" src="image.jpg" alt="Dog" draggable="false" />
+  </button>
 
   <script>
     const FIREBASE_URL = "https://gubby-5606f-default-rtdb.firebaseio.com";
     const DB_ENDPOINT = `${FIREBASE_URL}/Score.json`;
 
-    const target = document.getElementById("click-target");
+    const clickBtn = document.getElementById("click-btn");
     const scoreDisplay = document.getElementById("score");
+    const statusDisplay = document.getElementById("status");
 
     let serverScore = 0;
     let pendingClicks = 0;
     let isSyncing = false;
     let syncTimeout = null;
+    let lastPressTime = 0;
 
     function updateDisplay() {
       scoreDisplay.textContent = serverScore + pendingClicks;
     }
 
-    async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        return await fetch(url, {
-          ...options,
-          cache: "no-store",
-          signal: controller.signal
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-
     async function fetchScore() {
       if (isSyncing) return;
       try {
-        const res = await fetchWithTimeout(DB_ENDPOINT);
-        if (!res.ok) return;
+        const res = await fetch(DB_ENDPOINT, { cache: "no-store" });
+        if (!res.ok) {
+          statusDisplay.textContent = `Read Error: ${res.status}`;
+          return;
+        }
         const data = await res.json();
         serverScore = typeof data === "number" ? data : 0;
         updateDisplay();
-      } catch (err) {}
+        statusDisplay.textContent = "Synced";
+      } catch (err) {
+        statusDisplay.textContent = "Offline";
+      }
     }
 
     async function syncClicks() {
@@ -109,13 +122,16 @@
       const clicksToSend = pendingClicks;
 
       try {
-        const res = await fetchWithTimeout(DB_ENDPOINT);
-        if (!res.ok) throw new Error("Read failed");
+        const res = await fetch(DB_ENDPOINT, { cache: "no-store" });
+        if (!res.ok) {
+          statusDisplay.textContent = `Read Error: ${res.status}`;
+          return;
+        }
         const data = await res.json();
         const remoteScore = typeof data === "number" ? data : 0;
         const newTotal = remoteScore + clicksToSend;
 
-        const putRes = await fetchWithTimeout(DB_ENDPOINT, {
+        const putRes = await fetch(DB_ENDPOINT, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(newTotal)
@@ -125,9 +141,12 @@
           pendingClicks -= clicksToSend;
           serverScore = newTotal;
           updateDisplay();
+          statusDisplay.textContent = "Saved";
+        } else {
+          statusDisplay.textContent = `Write Error: ${putRes.status} (Check Rules)`;
         }
       } catch (err) {
-        console.error(err);
+        statusDisplay.textContent = "Network Error";
       } finally {
         isSyncing = false;
         if (pendingClicks > 0) {
@@ -136,20 +155,13 @@
       }
     }
 
-    fetchScore();
-    setInterval(fetchScore, 4000);
+    function triggerPress(e) {
+      if (e) e.preventDefault();
+      const now = Date.now();
+      if (now - lastPressTime < 40) return;
+      lastPressTime = now;
 
-    function pressDown() {
-      target.classList.add("pressed");
-    }
-
-    function releaseUp() {
-      target.classList.remove("pressed");
-    }
-
-    function handleTap(e) {
-      e.preventDefault();
-      pressDown();
+      clickBtn.classList.add("pressed");
       pendingClicks += 1;
       updateDisplay();
 
@@ -157,11 +169,19 @@
       syncTimeout = setTimeout(syncClicks, 300);
     }
 
-    target.addEventListener("pointerdown", handleTap);
-    window.addEventListener("pointerup", releaseUp);
-    window.addEventListener("pointercancel", releaseUp);
-  </sc
-    ript>
+    function triggerRelease() {
+      clickBtn.classList.remove("pressed");
+    }
+
+    clickBtn.addEventListener("pointerdown", triggerPress);
+    clickBtn.addEventListener("touchstart", triggerPress, { passive: false });
+    window.addEventListener("pointerup", triggerRelease);
+    window.addEventListener("touchend", triggerRelease);
+    window.addEventListener("pointercancel", triggerRelease);
+
+    fetchScore();
+    setInterval(fetchScore, 4000);
+  </script>
 
 </body>
 </html>
