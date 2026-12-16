@@ -28,21 +28,9 @@
     #score-container {
       position: absolute;
       top: 40px;
-      text-align: center;
-      line-height: 1.5;
-    }
-
-    #current-score {
       font-size: 2.2rem;
       font-weight: 700;
       letter-spacing: 1px;
-    }
-
-    #best-score {
-      font-size: 1rem;
-      font-weight: 500;
-      color: #888888;
-      letter-spacing: 0.5px;
     }
 
     #click-target {
@@ -63,10 +51,7 @@
 </head>
 <body>
 
-  <div id="score-container">
-    <div id="current-score">Score: <span id="score">0</span></div>
-    <div id="best-score">Global Max: <span id="max-score">0</span></div>
-  </div>
+  <div id="score-container">Score: <span id="score">0</span></div>
 
   <img
     id="click-target"
@@ -81,11 +66,15 @@
 
     const target = document.getElementById("click-target");
     const scoreDisplay = document.getElementById("score");
-    const maxScoreDisplay = document.getElementById("max-score");
 
-    let score = 0;
-    let globalMax = 0;
-    let saveTimeout = null;
+    let serverScore = 0;
+    let pendingClicks = 0;
+    let isSyncing = false;
+    let syncTimeout = null;
+
+    function updateDisplay() {
+      scoreDisplay.textContent = serverScore + pendingClicks;
+    }
 
     async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
       const controller = new AbortController();
@@ -101,51 +90,52 @@
       }
     }
 
-    async function fetchGlobalMax() {
-      try {
-        const res = await fetchWithTimeout(DB_ENDPOINT);
-        if (!res.ok) {
-          maxScoreDisplay.textContent = `${globalMax} (Err ${res.status})`;
-          return;
-        }
-        const data = await res.json();
-        const remoteMax = typeof data === "number" ? data : 0;
-        if (remoteMax >= globalMax) {
-          globalMax = remoteMax;
-        }
-        maxScoreDisplay.textContent = globalMax;
-      } catch (err) {
-        maxScoreDisplay.textContent = `${globalMax} (Offline)`;
-      }
-    }
-
-    async function saveGlobalMax(newMax) {
+    async function fetchScore() {
+      if (isSyncing) return;
       try {
         const res = await fetchWithTimeout(DB_ENDPOINT);
         if (!res.ok) return;
         const data = await res.json();
-        const remoteMax = typeof data === "number" ? data : 0;
+        serverScore = typeof data === "number" ? data : 0;
+        updateDisplay();
+      } catch (err) {}
+    }
 
-        if (newMax > remoteMax) {
-          const putRes = await fetchWithTimeout(DB_ENDPOINT, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(newMax)
-          });
-          if (!putRes.ok) {
-            maxScoreDisplay.textContent = `${globalMax} (Write Err ${putRes.status})`;
-          }
-        } else {
-          globalMax = remoteMax;
-          maxScoreDisplay.textContent = globalMax;
+    async function syncClicks() {
+      if (isSyncing || pendingClicks === 0) return;
+      isSyncing = true;
+      const clicksToSend = pendingClicks;
+
+      try {
+        const res = await fetchWithTimeout(DB_ENDPOINT);
+        if (!res.ok) throw new Error("Read failed");
+        const data = await res.json();
+        const remoteScore = typeof data === "number" ? data : 0;
+        const newTotal = remoteScore + clicksToSend;
+
+        const putRes = await fetchWithTimeout(DB_ENDPOINT, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newTotal)
+        });
+
+        if (putRes.ok) {
+          pendingClicks -= clicksToSend;
+          serverScore = newTotal;
+          updateDisplay();
         }
       } catch (err) {
         console.error(err);
+      } finally {
+        isSyncing = false;
+        if (pendingClicks > 0) {
+          syncClicks();
+        }
       }
     }
 
-    fetchGlobalMax();
-    setInterval(fetchGlobalMax, 5000);
+    fetchScore();
+    setInterval(fetchScore, 4000);
 
     function pressDown() {
       target.classList.add("pressed");
@@ -157,18 +147,11 @@
 
     target.addEventListener("pointerdown", () => {
       pressDown();
-      score += 1;
-      scoreDisplay.textContent = score;
+      pendingClicks += 1;
+      updateDisplay();
 
-      if (score > globalMax) {
-        globalMax = score;
-        maxScoreDisplay.textContent = globalMax;
-
-        clearTimeout(saveTimeout);
-        saveTimeout = setTimeout(() => {
-          saveGlobalMax(globalMax);
-        }, 400);
-      }
+      clearTimeout(syncTimeout);
+      syncTimeout = setTimeout(syncClicks, 300);
     });
 
     window.addEventListener("pointerup", releaseUp);
