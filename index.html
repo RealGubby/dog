@@ -34,18 +34,9 @@
       position: absolute;
       top: 40px;
       text-align: center;
-    }
-
-    #score-row {
       font-size: 2.2rem;
       font-weight: 700;
       letter-spacing: 1px;
-    }
-
-    #status {
-      margin-top: 6px;
-      font-size: 0.85rem;
-      color: #777777;
     }
 
     #click-btn {
@@ -76,10 +67,7 @@
 </head>
 <body>
 
-  <div id="score-container">
-    <div id="score-row">Score: <span id="score">0</span></div>
-    <div id="status">Ready</div>
-  </div>
+  <div id="score-container">Score: <span id="score">0</span></div>
 
   <button id="click-btn" type="button" aria-label="Dog">
     <img id="click-target" src="image.jpg" alt="Dog" draggable="false" />
@@ -91,7 +79,6 @@
 
     const clickBtn = document.getElementById("click-btn");
     const scoreDisplay = document.getElementById("score");
-    const statusDisplay = document.getElementById("status");
 
     let serverScore = 0;
     let pendingClicks = 0;
@@ -107,17 +94,11 @@
       if (isSyncing) return;
       try {
         const res = await fetch(DB_ENDPOINT, { cache: "no-store" });
-        if (!res.ok) {
-          statusDisplay.textContent = `Read Error: ${res.status}`;
-          return;
-        }
+        if (!res.ok) return;
         const data = await res.json();
         serverScore = typeof data === "number" ? data : 0;
         updateDisplay();
-        statusDisplay.textContent = "Synced";
-      } catch (err) {
-        statusDisplay.textContent = "Offline";
-      }
+      } catch (err) {}
     }
 
     async function syncClicks() {
@@ -127,10 +108,7 @@
 
       try {
         const res = await fetch(DB_ENDPOINT, { cache: "no-store" });
-        if (!res.ok) {
-          statusDisplay.textContent = `Read Error: ${res.status}`;
-          return;
-        }
+        if (!res.ok) return;
         const data = await res.json();
         const remoteScore = typeof data === "number" ? data : 0;
         const newTotal = remoteScore + clicksToSend;
@@ -145,12 +123,8 @@
           pendingClicks -= clicksToSend;
           serverScore = newTotal;
           updateDisplay();
-          statusDisplay.textContent = "Saved";
-        } else {
-          statusDisplay.textContent = `Write Error: ${putRes.status} (Check Rules)`;
         }
       } catch (err) {
-        statusDisplay.textContent = "Network Error";
       } finally {
         isSyncing = false;
         if (pendingClicks > 0) {
@@ -185,7 +159,8 @@
 
     fetchScore();
     setInterval(fetchScore, 4000);
-  </script>
+  </s
+    cript>
 
 </body>
 </html>
