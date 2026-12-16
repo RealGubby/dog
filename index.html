@@ -39,28 +39,20 @@
       letter-spacing: 1px;
     }
 
-    #click-btn {
-      background: transparent;
-      border: none;
-      padding: 0;
-      cursor: pointer;
-      outline: none;
-      -webkit-tap-highlight-color: transparent;
-      touch-action: manipulation;
-    }
-
     #click-target {
       display: block;
       max-width: 280px;
       max-height: 280px;
       width: auto;
       height: auto;
-      pointer-events: none;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       transform-origin: bottom center;
       transition: transform 0.08s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
-    #click-btn.pressed #click-target {
+    #click-target.pressed {
       transform: scaleY(0.82) scaleX(1.04);
     }
   </style>
@@ -69,22 +61,20 @@
 
   <div id="score-container">Score: <span id="score">0</span></div>
 
-  <button id="click-btn" type="button" aria-label="Dog">
-    <img id="click-target" src="image.jpg" alt="Dog" draggable="false" />
-  </button>
+  <img id="click-target" src="image.jpg" alt="Dog" draggable="false" />
 
   <script>
     const FIREBASE_URL = "https://gubby-5606f-default-rtdb.firebaseio.com";
     const DB_ENDPOINT = `${FIREBASE_URL}/Score.json`;
 
-    const clickBtn = document.getElementById("click-btn");
+    const target = document.getElementById("click-target");
     const scoreDisplay = document.getElementById("score");
 
     let serverScore = 0;
     let pendingClicks = 0;
     let isSyncing = false;
     let syncTimeout = null;
-    let lastPressTime = 0;
+    let lastTap = 0;
 
     function updateDisplay() {
       scoreDisplay.textContent = serverScore + pendingClicks;
@@ -133,13 +123,12 @@
       }
     }
 
-    function triggerPress(e) {
-      if (e) e.preventDefault();
+    function tap() {
       const now = Date.now();
-      if (now - lastPressTime < 40) return;
-      lastPressTime = now;
+      if (now - lastTap < 40) return;
+      lastTap = now;
 
-      clickBtn.classList.add("pressed");
+      target.classList.add("pressed");
       pendingClicks += 1;
       updateDisplay();
 
@@ -147,20 +136,20 @@
       syncTimeout = setTimeout(syncClicks, 300);
     }
 
-    function triggerRelease() {
-      clickBtn.classList.remove("pressed");
+    function release() {
+      target.classList.remove("pressed");
     }
 
-    clickBtn.addEventListener("pointerdown", triggerPress);
-    clickBtn.addEventListener("touchstart", triggerPress, { passive: false });
-    window.addEventListener("pointerup", triggerRelease);
-    window.addEventListener("touchend", triggerRelease);
-    window.addEventListener("pointercancel", triggerRelease);
+    target.addEventListener("pointerdown", tap);
+    target.addEventListener("click", tap);
+    window.addEventListener("pointerup", release);
+    window.addEventListener("touchend", release);
+    window.addEventListener("pointercancel", release);
 
     fetchScore();
     setInterval(fetchScore, 4000);
-  </s
-    cript>
+  </sc
+    ript>
 
 </body>
 </html>
