@@ -122,7 +122,7 @@
     }
 
     async function fetchScore() {
-      if (isSyncing) return;
+      if (isSyncing || pendingClicks > 0) return;
       try {
         const res = await fetch(DB_ENDPOINT, { cache: "no-store" });
         if (!res.ok) {
@@ -204,6 +204,20 @@
     window.addEventListener("pointerup", triggerRelease);
     window.addEventListener("touchend", triggerRelease);
     window.addEventListener("pointercancel", triggerRelease);
+
+    // Save pending clicks every 3 seconds even during continuous clicking
+    setInterval(() => {
+      if (pendingClicks > 0) {
+        syncClicks();
+      }
+    }, 3000);
+
+    // Also flush pending clicks when switching tab or closing the page
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden" && pendingClicks > 0) {
+        syncClicks();
+      }
+    });
 
     fetchScore();
     setInterval(fetchScore, 4000);
