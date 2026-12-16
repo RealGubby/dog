@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Clicker</title>
+  <title>Dog</title>
   <style>
     * {
       box-sizing: border-box;
@@ -28,9 +28,21 @@
     #score-container {
       position: absolute;
       top: 40px;
-      font-size: 2rem;
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    #current-score {
+      font-size: 2.2rem;
       font-weight: 700;
       letter-spacing: 1px;
+    }
+
+    #best-score {
+      font-size: 1rem;
+      font-weight: 500;
+      color: #888888;
+      letter-spacing: 0.5px;
     }
 
     #click-target {
@@ -51,19 +63,67 @@
 </head>
 <body>
 
-  <div id="score-container">Score: <span id="score">0</span></div>
+  <div id="score-container">
+    <div id="current-score">Score: <span id="score">0</span></div>
+    <div id="best-score">Global Max: <span id="max-score">Loading...</span></div>
+  </div>
 
   <img
     id="click-target"
     src="image.jpg"
-    alt="Click Target"
+    alt="Dog"
     draggable="false"
   />
 
   <script>
+    const FIREBASE_URL = "https://gubby-5606f-default-rtdb.firebaseio.com";
+    const DB_ENDPOINT = `${FIREBASE_URL}/globalMaxScore.json`;
+
     const target = document.getElementById("click-target");
     const scoreDisplay = document.getElementById("score");
+    const maxScoreDisplay = document.getElementById("max-score");
+
     let score = 0;
+    let globalMax = 0;
+    let saveTimeout = null;
+
+    async function fetchGlobalMax() {
+      try {
+        const res = await fetch(DB_ENDPOINT);
+        const data = await res.json();
+        const remoteMax = typeof data === "number" ? data : 0;
+        if (remoteMax >= globalMax) {
+          globalMax = remoteMax;
+          maxScoreDisplay.textContent = globalMax;
+        }
+      } catch (err) {
+        maxScoreDisplay.textContent = globalMax;
+      }
+    }
+
+    async function saveGlobalMax(newMax) {
+      try {
+        const res = await fetch(DB_ENDPOINT);
+        const data = await res.json();
+        const remoteMax = typeof data === "number" ? data : 0;
+
+        if (newMax > remoteMax) {
+          await fetch(DB_ENDPOINT, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(newMax)
+          });
+        } else {
+          globalMax = remoteMax;
+          maxScoreDisplay.textContent = globalMax;
+        }
+      } catch (err) {
+        console.error("Failed to sync score:", err);
+      }
+    }
+
+    fetchGlobalMax();
+    setInterval(fetchGlobalMax, 5000);
 
     function pressDown() {
       target.classList.add("pressed");
@@ -77,11 +137,22 @@
       pressDown();
       score += 1;
       scoreDisplay.textContent = score;
+
+      if (score > globalMax) {
+        globalMax = score;
+        maxScoreDisplay.textContent = globalMax;
+
+        clearTimeout(saveTimeout);
+        saveTimeout = setTimeout(() => {
+          saveGlobalMax(globalMax);
+        }, 400);
+      }
     });
 
     window.addEventListener("pointerup", releaseUp);
     window.addEventListener("pointercancel", releaseUp);
-  </script>
+  </scr
+    ipt>
 
 </body>
 </html>
