@@ -104,6 +104,7 @@
     let pendingClicks = 0;
     let isSyncing = false;
     let syncTimeout = null;
+    let periodicTimeout = null;
     let statusTimeout = null;
     let lastPressTime = 0;
 
@@ -119,6 +120,20 @@
 
     function updateDisplay() {
       scoreDisplay.textContent = serverScore + pendingClicks;
+    }
+
+    function scheduleTimers() {
+      clearTimeout(syncTimeout);
+      syncTimeout = setTimeout(() => {
+        if (pendingClicks > 0) syncClicks();
+      }, 300);
+
+      if (!periodicTimeout) {
+        periodicTimeout = setTimeout(() => {
+          periodicTimeout = null;
+          if (pendingClicks > 0) syncClicks();
+        }, 3000);
+      }
     }
 
     async function fetchScore() {
@@ -145,6 +160,11 @@
     async function syncClicks() {
       if (isSyncing || pendingClicks === 0) return;
       isSyncing = true;
+
+      clearTimeout(syncTimeout);
+      clearTimeout(periodicTimeout);
+      periodicTimeout = null;
+
       const clicksToSend = pendingClicks;
 
       try {
@@ -176,7 +196,7 @@
       } finally {
         isSyncing = false;
         if (pendingClicks > 0) {
-          syncClicks();
+          scheduleTimers();
         }
       }
     }
@@ -190,9 +210,7 @@
       clickBtn.classList.add("pressed");
       pendingClicks += 1;
       updateDisplay();
-
-      clearTimeout(syncTimeout);
-      syncTimeout = setTimeout(syncClicks, 300);
+      scheduleTimers();
     }
 
     function triggerRelease() {
@@ -205,14 +223,6 @@
     window.addEventListener("touchend", triggerRelease);
     window.addEventListener("pointercancel", triggerRelease);
 
-    // Save pending clicks every 3 seconds even during continuous clicking
-    setInterval(() => {
-      if (pendingClicks > 0) {
-        syncClicks();
-      }
-    }, 3000);
-
-    // Also flush pending clicks when switching tab or closing the page
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden" && pendingClicks > 0) {
         syncClicks();
