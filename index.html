@@ -105,6 +105,7 @@
     let isSyncing = false;
     let syncTimeout = null;
     let periodicTimeout = null;
+    let fetchTimeout = null;
     let statusTimeout = null;
     let lastPressTime = 0;
 
@@ -122,7 +123,18 @@
       scoreDisplay.textContent = serverScore + pendingClicks;
     }
 
+    function startIdleSync() {
+      clearTimeout(fetchTimeout);
+      fetchTimeout = setTimeout(() => {
+        if (!isSyncing && pendingClicks === 0) {
+          fetchScore();
+        }
+      }, 3000);
+    }
+
     function scheduleTimers() {
+      clearTimeout(fetchTimeout);
+
       clearTimeout(syncTimeout);
       syncTimeout = setTimeout(() => {
         if (pendingClicks > 0) syncClicks();
@@ -145,15 +157,15 @@
           return;
         }
         const data = await res.json();
-        const newScore = typeof data === "number" ? data : 0;
-        const firstLoad = serverScore === 0 && newScore > 0;
-        serverScore = newScore;
+        serverScore = typeof data === "number" ? data : 0;
         updateDisplay();
-        if (firstLoad) {
-          showStatus("Synced");
-        }
+        showStatus("Synced");
       } catch (err) {
         showStatus("Offline");
+      } finally {
+        if (!isSyncing && pendingClicks === 0) {
+          startIdleSync();
+        }
       }
     }
 
@@ -161,6 +173,7 @@
       if (isSyncing || pendingClicks === 0) return;
       isSyncing = true;
 
+      clearTimeout(fetchTimeout);
       clearTimeout(syncTimeout);
       clearTimeout(periodicTimeout);
       periodicTimeout = null;
@@ -197,6 +210,8 @@
         isSyncing = false;
         if (pendingClicks > 0) {
           scheduleTimers();
+        } else {
+          startIdleSync();
         }
       }
     }
@@ -230,7 +245,6 @@
     });
 
     fetchScore();
-    setInterval(fetchScore, 4000);
   </script>
 
 </body>
